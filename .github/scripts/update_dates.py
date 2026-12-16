@@ -1,23 +1,31 @@
 import os, subprocess, sys, datetime
 from zoneinfo import ZoneInfo
 
-today = datetime.datetime.now(ZoneInfo("Europe/London")).date()
-DATE = today.strftime("%b ") + str(today.day) + today.strftime(", %Y")
 DATES = "docs/_data/dates.yml"
 EXTS = (".pdf", ".png", ".jpg", ".jpeg")
 SECTIONS = [
-    ("/QSG/", "# QSGs"), ("/handbook/", "# Handbooks"), ("/apnote/", "# Application Notes"),
-    ("/SDS/", "# SDS"), ("/brochures/", "# Brochures"), ("/images/logo/", "# Logos"),
-    ("/images/products/", "# Product Images"),
+    ("docs/QSG/", "# QSGs"), ("docs/handbook/", "# Handbooks"), ("docs/apnote/", "# Application Notes"),
+    ("docs/SDS/", "# SDS"), ("docs/brochures/", "# Brochures"), ("docs/images/logo/", "# Logos"),
+    ("docs/images/products/", "# Product Images"), ("docs/distributor/", "# Distributor Support"),
+    ("docs/PPWR/", "# EU PPWR"),
 ]
+
+def fmt(d):
+    return d.strftime("%b ") + str(d.day) + d.strftime(", %Y")
+
+TODAY = fmt(datetime.datetime.now(ZoneInfo("Europe/London")).date())
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+def tracked(p):
+    return any(p.startswith(f) for f, _ in SECTIONS) and p.lower().endswith(EXTS)
 
 def changes(before, after):
     if not before or set(before) == {"0"}:
         before = after + "~1"
-    out = subprocess.run(["git", "diff", "--name-status", "-M", before, after],
-                         capture_output=True, text=True, check=True).stdout
     added, removed = [], []
-    for line in out.splitlines():
+    for line in git("diff", "--name-status", "-M", before, after).splitlines():
         parts = line.split("\t")
         st = parts[0]
         if st.startswith("R"):
@@ -26,14 +34,11 @@ def changes(before, after):
             removed.append(parts[1])
         elif st in ("A", "M"):
             added.append(parts[1])
-    keep = lambda p: p.startswith("docs/") and p.lower().endswith(EXTS)
-    return [p for p in added if keep(p)], [p for p in removed if keep(p)]
+    return [p for p in added if tracked(p)], [p for p in removed if tracked(p)]
 
-def find_entry(lines, name):
-    for i, l in enumerate(lines):
-        if l.strip() == f'- name: "{name}"':
-            return i
-    return None
+def entries(lines):
+    return {l.strip()[len('- name: "'):-1]: i for i, l in enumerate(lines)
+            if l.strip().startswith('- name: "')}
 
 def section_end(lines, heading):
     start = next((i for i, l in enumerate(lines) if l.strip() == heading), None)
@@ -48,36 +53,51 @@ def section_end(lines, heading):
             end = j + 1
     return end
 
-def update(text, added, removed):
-    lines = text.splitlines()
-    for path in removed:
-        i = find_entry(lines, os.path.basename(path))
-        if i is not None:
-            del lines[i:i + 2]
-    for path in added:
-        name = os.path.basename(path)
-        i = find_entry(lines, name)
-        if i is not None:
-            lines[i + 1] = f'  date: "{DATE}"'
-            continue
-        heading = next((h for frag, h in SECTIONS if frag in "/" + path), None)
-        end = section_end(lines, heading) if heading else None
-        entry = [f'- name: "{name}"', f'  date: "{DATE}"']
-        if end is None:
-            if heading:
-                lines += ["", heading]
-            lines += entry
-        else:
-            lines[end:end] = entry
-    return "\n".join(lines) + "\n"
+def remove(lines, name):
+    i = entries(lines).get(name)
+    if i is not None:
+        del lines[i:i + 2]
+
+def set_date(lines, path, date):
+    name = os.path.basename(path)
+    i = entries(lines).get(name)
+    if i is not None:
+        lines[i + 1] = f'  date: "{date}"'
+        return
+    heading = next((h for f, h in SECTIONS if path.startswith(f)), None)
+    end = section_end(lines, heading) if heading else None
+    entry = [f'- name: "{name}"', f'  date: "{date}"']
+    if end is None:
+        if heading:
+            lines += ["", heading]
+        lines += entry
+    else:
+        lines[end:end] = entry
+
+def backfill(lines):
+    files = [p for p in git("ls-files", "docs").splitlines() if tracked(p)]
+    names = {os.path.basename(p) for p in files}
+    for name in [n for n in entries(lines) if n not in names]:
+        remove(lines, name)
+    have = entries(lines)
+    for p in sorted(files):
+        if os.path.basename(p) not in have:
+            day = git("log", "-1", "--format=%cs", "--", p).strip()
+            set_date(lines, p, fmt(datetime.date.fromisoformat(day)))
 
 if __name__ == "__main__":
-    added, removed = changes(sys.argv[1], sys.argv[2])
-    if not added and not removed:
-        sys.exit(0)
     with open(DATES) as f:
         text = f.read()
-    new = update(text, added, removed)
+    lines = [l.rstrip() for l in text.splitlines()]
+    if sys.argv[1] == "--backfill":
+        backfill(lines)
+    else:
+        added, removed = changes(sys.argv[1], sys.argv[2])
+        for p in removed:
+            remove(lines, os.path.basename(p))
+        for p in added:
+            set_date(lines, p, TODAY)
+    new = "\n".join(lines) + "\n"
     if new != text:
         with open(DATES, "w") as f:
             f.write(new)
