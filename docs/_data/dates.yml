@@ -12,7 +12,7 @@
 - name: "QSG009-PDQeX-phytoGEM.pdf"
   date: "Dec 10, 2026"
 - name: "QSG011-boneGEM.pdf"
-  date: "Dec 10, 2026"
+  date: "Dec 16, 2026"
 - name: "QSG012-phytoGEM.pdf"
   date: "Dec 10, 2026"
 
@@ -93,6 +93,8 @@
   date: "Feb 11, 2026"
 - name: "BR007-Exymes-RNAGEM.pdf"
   date: "Feb 8, 2026"
+- name: "BR008-Exymes-boneGEM.pdf"
+  date: "Dec 16, 2026"
 - name: "BR010-Exymes-PDQeX-phytoGEM.pdf"
   date: "Oct 15, 2026"
 
@@ -109,22 +111,22 @@
   date: "Feb 19, 2026"
 
 # Product Images
+- name: "boneGEM.png"
+  date: "Dec 16, 2026"
 - name: "forensicGEM_Sperm.png"
-  date: "Feb 17, 2026"
+  date: "Dec 16, 2026"
 - name: "forensicGEM_Universal.png"
-  date: "Feb 17, 2026"
-- name: "phytogem.png"
-  date: "Feb 17, 2026"
+  date: "Dec 16, 2026"
+- name: "phytoGEM.png"
+  date: "Dec 16, 2026"
 - name: "prepGEM_Bacteria.png"
-  date: "Feb 17, 2026"
+  date: "Dec 16, 2026"
 - name: "prepGEM_Universal.png"
-  date: "Feb 17, 2026"
-- name: "rnagem.png"
-  date: "Feb 17, 2026"
+  date: "Dec 16, 2026"
+- name: "RNAGEM.png"
+  date: "Dec 16, 2026"
 - name: "PDQeX.png"
   date: "Jun 8, 2026"
-
-
 
 # EU PPWR
 - name: "EUPPWR_DoC_Kit_Box_Packaging_v1.pdf"
