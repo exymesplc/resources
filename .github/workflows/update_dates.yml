@@ -1,0 +1,38 @@
+name: Update dates.yml
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**/*.pdf'
+      - 'docs/**/*.png'
+      - 'docs/**/*.jpg'
+      - 'docs/**/*.jpeg'
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  update-dates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update dates for changed files
+        run: python3 .github/scripts/update_dates.py "${{ github.event.before }}" "${{ github.sha }}"
+
+      - name: Save dates.yml and rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/_data/dates.yml
+          git commit -m "Update dates.yml [skip ci]"
+          git pull --rebase
+          git push
+          gh api -X POST repos/${{ github.repository }}/pages/builds || true
