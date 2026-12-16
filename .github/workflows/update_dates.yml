@@ -8,6 +8,7 @@ on:
       - 'docs/**/*.png'
       - 'docs/**/*.jpg'
       - 'docs/**/*.jpeg'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -21,8 +22,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Update dates for changed files
-        run: python3 .github/scripts/update_dates.py "${{ github.event.before }}" "${{ github.sha }}"
+      - name: Update dates
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 .github/scripts/update_dates.py --backfill
+          else
+            python3 .github/scripts/update_dates.py "${{ github.event.before }}" "${{ github.sha }}"
+          fi
 
       - name: Save dates.yml and rebuild the site
         env:
